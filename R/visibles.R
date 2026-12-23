@@ -235,9 +235,9 @@
   inn <- intersect(missed(tbo), district.select)
 
   judgeit.object$baseline <- cbind(base[inn])
-  judgeit.object$mult <- cbind(qun[inn,])
+  judgeit.object$mult <- qun[inn, , drop = FALSE]
   judgeit.object$stoned <- stoned[inn]
-  judgeit.object$gamma.std <- gamma.std
+  judgeit.object$gamma.std <- gamma.std[inn]
 
   judgeit.object$mu <- mu[inn]
   judgeit.object$std <- std[inn]
