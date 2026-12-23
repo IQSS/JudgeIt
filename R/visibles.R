@@ -184,7 +184,7 @@
         stop (paste("Error in evaluation stage: the number of covariate, seat, eligible and actual voter rows do not match each other."))
         )
   
-  if (is.null(new.pop.groups)) judgeit.object$pop.mat <- judgeit.object$pop.group.matrix[[year]] else {
+  if (is.null(new.pop.groups)) judgeit.object$pop.mat <- judgeit.object$pop.groups[[year]] else {
     if (dim(new.pop.groups)[1]!=length(judgeit.object$turnout[[year]]))
       stop ("Population groups do not have the correct number of districts.")
     judgeit.object$pop.mat <- new.pop.groups
@@ -264,7 +264,7 @@
   
   
   if (!is.null(judgeit.object$pop.mat))
-    judgeit.object$pop.mat <- judgeit.object$pop.mat[inn,] else
+    judgeit.object$pop.mat <- judgeit.object$pop.mat[inn, , drop = FALSE] else
       judgeit.object$pop.mat <- cbind(judgeit.object$turnoutvec)
 
   meanvote <- round(100*judgeit.object$meanvote)/100
@@ -311,7 +311,7 @@ function (model.formula=~1,vote.formula=NULL,same.districts=NULL,
   verbose <- FALSE
   if (is.null(judgeit.object)) { #data loading stage.
     yy <- xx <- wts <- wtv <- wtt <- NULL
-    pop.group.matrix <- new.list(length(data))
+    pop.group.matrix <- NULL
     a.n <- function(...) as.numeric(...)
     
     if (!is.data.frame(data)) { #more than one year contained in frame? If so...
@@ -345,13 +345,6 @@ function (model.formula=~1,vote.formula=NULL,same.districts=NULL,
           st <- model.preds(fr2); wts[[ii]] <- a.n(st[,1])
         }
         
-        #adding pop.by.group formula until I figure something better.
-        if (!is.null(pop.groups)) {
-          pop.frame <- model.frame(formula=pop.groups,data=data[[ii]],
-                                   na.action=na.pass,...)
-          pop.hold <- model.preds(pop.frame)
-          pop.group.matrix[[ii]] <- cbind(pop.hold[,2:dim(pop.hold)[2]])
-        } else pop.group.matrix[[ii]] <- NULL
       }
     } else { #only one year this time.
       framer <- model.frame(formula=model.formula,data=data,na.action=na.pass,...)
@@ -372,15 +365,17 @@ function (model.formula=~1,vote.formula=NULL,same.districts=NULL,
         st <- model.preds(fr2); wts[[1]] <- a.n(st[,1])
       }
 
-        if (!is.null(pop.groups)) {
-          pop.frame <- model.frame(formula=pop.groups,
-                                   data=data[[ii]],
-                                   na.action=na.pass,...)
-          pop.group.matrix[[1]] <- model.preds(pop.frame)
-        }
-
     }
-    
+
+    if (!is.null(pop.groups)) {
+      elections <- if (is.data.frame(data)) list(data) else data
+      pop.group.matrix <- lapply(elections, function(election) {
+        frame <- model.frame(pop.groups, data = election, na.action = na.pass, ...)
+        groups <- model.preds(frame)
+        groups[, colnames(groups) != "(Intercept)", drop = FALSE]
+      })
+    }
+
     judgeit.object <-
       judgeit.setdata(xx,yy,wtv,wtt,wts,
                       same.districts=same.districts,

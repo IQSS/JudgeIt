@@ -279,7 +279,7 @@ function (judgeit.object) {
   vs0 <- hyp.elects(judgeit.object)
 
   ok.rows <- missed(vot)
-  vot <- cbind(vot[ok.rows,])
+  vot <- vot[ok.rows, , drop = FALSE]
   means.all <- vs0$means[ok.rows,]
   sds <- vs0$sds[ok.rows]
   group.pops <- group.pops[ok.rows]
