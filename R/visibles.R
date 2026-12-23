@@ -184,7 +184,12 @@
         stop (paste("Error in evaluation stage: the number of covariate, seat, eligible and actual voter rows do not match each other."))
         )
   
-  if (is.null(new.pop.groups)) judgeit.object$pop.mat <- judgeit.object$pop.group.matrix[[year]] else {
+  if (is.null(new.pop.groups)) {
+    groups <- judgeit.object$pop.groups[[year]]
+    # Stored populations only apply to the fitted map. Older fits may store NA.
+    judgeit.object$pop.mat <- if (is.matrix(groups) &&
+        nrow(groups) == nrow(judgeit.object$covarsnew[[year]])) groups else NULL
+  } else {
     if (dim(new.pop.groups)[1]!=length(judgeit.object$turnout[[year]]))
       stop ("Population groups do not have the correct number of districts.")
     judgeit.object$pop.mat <- new.pop.groups
@@ -264,7 +269,7 @@
   
   
   if (!is.null(judgeit.object$pop.mat))
-    judgeit.object$pop.mat <- judgeit.object$pop.mat[inn,] else
+    judgeit.object$pop.mat <- judgeit.object$pop.mat[inn, , drop = FALSE] else
       judgeit.object$pop.mat <- cbind(judgeit.object$turnoutvec)
 
   meanvote <- round(100*judgeit.object$meanvote)/100
@@ -311,7 +316,7 @@ function (model.formula=~1,vote.formula=NULL,same.districts=NULL,
   verbose <- FALSE
   if (is.null(judgeit.object)) { #data loading stage.
     yy <- xx <- wts <- wtv <- wtt <- NULL
-    pop.group.matrix <- new.list(length(data))
+    pop.group.matrix <- NULL
     a.n <- function(...) as.numeric(...)
     
     if (!is.data.frame(data)) { #more than one year contained in frame? If so...
@@ -345,13 +350,6 @@ function (model.formula=~1,vote.formula=NULL,same.districts=NULL,
           st <- model.preds(fr2); wts[[ii]] <- a.n(st[,1])
         }
         
-        #adding pop.by.group formula until I figure something better.
-        if (!is.null(pop.groups)) {
-          pop.frame <- model.frame(formula=pop.groups,data=data[[ii]],
-                                   na.action=na.pass,...)
-          pop.hold <- model.preds(pop.frame)
-          pop.group.matrix[[ii]] <- cbind(pop.hold[,2:dim(pop.hold)[2]])
-        } else pop.group.matrix[[ii]] <- NULL
       }
     } else { #only one year this time.
       framer <- model.frame(formula=model.formula,data=data,na.action=na.pass,...)
@@ -372,17 +370,19 @@ function (model.formula=~1,vote.formula=NULL,same.districts=NULL,
         st <- model.preds(fr2); wts[[1]] <- a.n(st[,1])
       }
 
-        if (!is.null(pop.groups)) {
-          pop.frame <- model.frame(formula=pop.groups,
-                                   data=data[[ii]],
-                                   na.action=na.pass,...)
-          pop.group.matrix[[1]] <- model.preds(pop.frame)
-        }
-
     }
-    
+
+    if (!is.null(pop.groups)) {
+      elections <- if (is.data.frame(data)) list(data) else data
+      pop.group.matrix <- lapply(elections, function(election) {
+        frame <- model.frame(pop.groups, data = election, na.action = na.pass, ...)
+        groups <- model.preds(frame)
+        groups[, colnames(groups) != "(Intercept)", drop = FALSE]
+      })
+    }
+
     judgeit.object <-
-      judgeit.setdata(xx,yy,wtv,wtt,wts,
+      judgeit.setdata(xx,yy,wtv,wtt,wts, pop.groups=pop.group.matrix,
                       same.districts=same.districts,
                       uncontesteds.method=uncontesteds.method,
                       simulations=simulations,
@@ -394,7 +394,6 @@ function (model.formula=~1,vote.formula=NULL,same.districts=NULL,
     #prelim routine.
     judgeit.object <- judgeit.get.sigma.lambda(judgeit.object,weight)
 
-    judgeit.object$pop.groups <- pop.group.matrix
   }  #first step done.
 
   
@@ -438,11 +437,13 @@ function (covars=NULL,voteshare=NULL,turnout=NULL,eligible.voters=NULL,
           seats=NULL,same.districts=NULL,use.last.votes=TRUE,
           uncontesteds.method="impute",uncontested.low=0.05,
           uncontested.low.new=0.25,uncontested.high=0.95,
-          uncontested.high.new=0.75,simulations=200,weight="constant") {
+          uncontested.high.new=0.75,simulations=200,weight="constant",
+          pop.groups=NULL) {
 
   flag <- F
 
-  out <- list(covars=covars,voteshare=voteshare,turnout=turnout)
+  out <- list(covars=covars,voteshare=voteshare,turnout=turnout,
+              pop.groups=pop.groups)
 
   if (is.null(same.districts)) {
     same.districts <- rep(0,length(voteshare)) 

@@ -207,7 +207,9 @@ function(judgeit.object,year) {
 function (judgeit.object,year) {
   judgeit.object$voteshare[[year]] <- delunc(judgeit.object$voteshare[[year]],judgeit.object$uncL,judgeit.object$uncU)
   to.keep <- which (!is.na(judgeit.object$voteshare[[year]]))
-  judgeit.object$voteshare[[year]] <- rowm(judgeit.object$voteshare[[year]],to.keep)
+  judgeit.object$voteshare[[year]] <- rowm(cbind(judgeit.object$voteshare[[year]]),to.keep)
+  if (!is.null(judgeit.object$pop.groups[[year]]))
+    judgeit.object$pop.groups[[year]] <- judgeit.object$pop.groups[[year]][to.keep, , drop = FALSE]
   judgeit.object$covars[[year]] <- rowm(judgeit.object$covars[[year]],to.keep)
   judgeit.object$turnout[[year]] <- rowm(judgeit.object$turnout[[year]],to.keep)
   judgeit.object$eligible.voters[[year]] <- rowm(judgeit.object$eligible.voters[[year]],to.keep)
