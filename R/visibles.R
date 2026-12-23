@@ -213,8 +213,7 @@
     lamb <- judgeit.object$lam
     qun <- judgeit.object$covarsnew[[year]]-lamb*judgeit.object$covars[[year]]
     mu <- lamb*judgeit.object$voteshare[[year]] + qun%*%judgeit.object$beta[[year]]
-    std <- sqrt((1-lamb^2)*judgeit.object$distweights[[year]]*judgeit.object$sig^2 +
-                cbind(diag(qun%*%judgeit.object$vc[[year]]%*%t(qun))))
+    residual.var <- (1-lamb^2)*judgeit.object$distweights[[year]]*judgeit.object$sig^2
     base <- c(lamb*judgeit.object$voteshare[[year]])
     gamma.std <- sqrt(lamb*(1-lamb)*judgeit.object$distweights[[year]]*
                    judgeit.object$sig^2)
@@ -223,13 +222,14 @@
   } else {
     qun <- judgeit.object$covarsnew[[year]]
     mu <- qun%*%judgeit.object$beta[[year]]
-    std <- sqrt(judgeit.object$distweights[[year]]*judgeit.object$sig^2+
-                cbind(diag(qun%*%judgeit.object$vc[[year]]%*%t(qun))))
+    residual.var <- judgeit.object$distweights[[year]]*judgeit.object$sig^2
     base <- c(0*mu)
     stoned <- sqrt(judgeit.object$distweights[[year]]*judgeit.object$sig^2)
     gamma.std <- 0*stoned
   }
 
+  fitted.var <- rowSums((qun %*% judgeit.object$vc[[year]]) * qun)
+  std <- sqrt(residual.var + cbind(fitted.var))
   pwin <- 1-pnorm(0.5,mu,std)
   tbo <- cbind(mu,std,pwin,judgeit.object$seats[[year]])
   inn <- intersect(missed(tbo), district.select)
